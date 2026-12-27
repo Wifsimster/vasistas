@@ -34,7 +34,7 @@ import {
   showWorlds,
 } from "./ui"
 import { lookForUpdate } from "./updates"
-import { Lantern } from "./world/lantern"
+import { pulse } from "./world/motion"
 import { halo } from "./world/sprites"
 import type { World, WorldInfo } from "./world/world"
 import { WORLDS } from "./worlds"
@@ -44,7 +44,6 @@ const scene = new Scene()
 const fog = new FogExp2(new Color(), 0)
 scene.fog = fog
 const glowMap = halo()
-const lantern = new Lantern(glowMap)
 const camera = new PerspectiveCamera()
 
 let info: WorldInfo = WORLDS.find((w) => w.id === settings.world) ?? WORLDS[0]
@@ -52,7 +51,7 @@ let world: World = info.create()
 let treasures = new Treasures(world, glowMap, settings.count)
 const player = new Player(world.space)
 player.glass.add(camera)
-scene.add(lantern.object, player.glass)
+scene.add(player.glass)
 
 const input = new Input()
 const sound = new Sound()
@@ -69,6 +68,7 @@ let messageUntil = 0
 function enterWorld() {
   fog.color.set(world.fog.color)
   fog.density = world.fog.density
+  world.object.add(world.hero.object)
   scene.add(world.object, treasures.object)
   player.enter(world.space)
   sound.tune(info.music)
@@ -515,9 +515,15 @@ function frame() {
   party += ((treasures.found.size === treasures.total ? 1 : 0) - party) * Math.min(dt * 0.4, 1)
 
   const speed = player.velocity.length()
-  lantern.object.position.copy(player.position)
-  lantern.object.rotation.y = player.yaw
-  lantern.update(now, input.move[0], input.move[1], player.boost)
+  pulse.value = now
+  world.hero.update({
+    time: now,
+    dt,
+    position: player.position,
+    yaw: player.yaw,
+    ...player.pace(),
+    boost: player.boost,
+  })
   world.update({
     time: now,
     dt,

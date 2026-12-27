@@ -1,4 +1,5 @@
 import { DirectionalLight, Group, HemisphereLight } from "three"
+import { Dragon } from "../../world/heroes"
 import { Particles } from "../../world/particles"
 import { lathe } from "../../world/shapes"
 import { halo } from "../../world/sprites"
@@ -30,6 +31,7 @@ function create(): World {
   object.add(sky.object, islands.object, cherry.object, life.object, petals.object)
   object.add(new HemisphereLight("#e6d6ff", "#b0506a", 1.6), sun, blue)
   return {
+    hero: new Dragon(halo()),
     space: SPACE,
     object,
     fog: { color: "#b8486a", density: 0.0046 },
@@ -63,6 +65,7 @@ export const ARCHIPEL: WorldInfo = {
   id: "archipel",
   name: "L'Archipel des lanternes",
   goal: "Le grand cerisier s'est endormi. Rends-lui ses flammes, éparpillées d'île en île.",
+  role: "un petit dragon",
   words: {
     found: "Une flamme de plus : le cerisier fleurit.",
     last: "Plus qu'une flamme !",

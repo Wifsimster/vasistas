@@ -6,7 +6,6 @@ import {
   DoubleSide,
   Group,
   Mesh,
-  MeshBasicMaterial,
   PlaneGeometry,
   ShaderMaterial,
   TorusGeometry,
@@ -14,6 +13,7 @@ import {
 } from "three"
 import { Batch } from "../../world/build"
 import { NOISE } from "../../world/glsl"
+import { glowing } from "../../world/motion"
 import { painted } from "../../world/paint"
 import { AMBER, CREAM, CYAN, INK, PINK } from "../../world/palette"
 import { type Random, seeded } from "../../world/random"
@@ -186,6 +186,10 @@ function roof(
 }
 
 function lantern({ solid, glow }: Pen, at: [number, number, number], color: string, size = 1) {
+  // Pendue à son fil : le bas se balance plus que le haut.
+  const swing = (y: number) => Math.max(at[1] + 0.9 * size - y, 0) * 0.12
+  const before = solid.bend
+  solid.bend = glow.bend = swing
   glow.ball(0.26 * size, color, at, 1.7, 1.25)
   solid.tube(
     0.15 * size,
@@ -208,6 +212,8 @@ function lantern({ solid, glow }: Pen, at: [number, number, number], color: stri
     8,
   )
   solid.tube(0.012, 0.012, 0.6 * size, INK, [at[0], at[1] + 0.6 * size, at[2]], undefined, 1, 4)
+  solid.bend = before
+  glow.bend = undefined
 }
 
 function house(pen: Pen, x: number, y: number, z: number, turn: number, size: number) {
@@ -263,6 +269,7 @@ function tree(
     spread: 0.8,
     lift: 0.3,
   })
+  solid.bend = (v) => Math.max(v - y, 0) * 0.045
   for (const l of limbs) solid.shaded(branch(l.points, l.from, l.to, 6, 5), "#3a1a3a", "#7a3a4a")
   tips.forEach((t, k) => {
     solid.shaded(
@@ -271,6 +278,7 @@ function tree(
       tone[1],
     )
   })
+  solid.bend = undefined
 }
 
 function torii({ solid, glow }: Pen, x: number, y: number, z: number, size: number, turn = 0) {
@@ -489,6 +497,7 @@ function furnish(pen: Pen, i: Island, seed: number) {
       const x = i.x + Math.cos(a) * d
       const z = i.z + Math.sin(a) * d
       const lean = random.range(-0.9, 0.9)
+      solid.bend = (y) => Math.max(y - i.y, 0) ** 1.6 * 0.013
       solid.shaded(
         branch(
           [
@@ -512,6 +521,7 @@ function furnish(pen: Pen, i: Island, seed: number) {
         puff.translate(x + lean * q * q + side, i.y + h * q, z + random.range(-0.5, 0.5))
         solid.shaded(puff, "#2f9a5a", j > 1 ? "#e6ff7a" : "#8ade6a", 1.15)
       }
+      solid.bend = undefined
       if (k % 9 === 0) lantern(pen, [x + 0.5, i.y + 2.6, z], CYAN, 1.1)
     }
   } else if (i.kind === "observatory") {
@@ -656,7 +666,11 @@ function falls(time: { value: number }) {
 
 export function createIslands() {
   const object = new Group()
-  const pen: Pen = { solid: new Batch(), glow: new Batch(), random: seeded(71) }
+  const pen: Pen = {
+    solid: new Batch({ sway: true }),
+    glow: new Batch({ sway: true }),
+    random: seeded(71),
+  }
   const time = { value: 0 }
   ISLANDS.forEach((island, k) => {
     rock(pen, island, k + 1)
@@ -722,7 +736,7 @@ export function createIslands() {
       object.add(wheel)
     }
 
-  const bright = new MeshBasicMaterial({ vertexColors: true })
+  const bright = glowing()
   object.add(new Mesh(solid.geometry(), matte), new Mesh(glow.geometry(), bright), falls(time))
   return {
     object,

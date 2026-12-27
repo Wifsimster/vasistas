@@ -121,7 +121,7 @@ select:hover {
   overflow: hidden;
   background: rgb(52 28 78 / 0.95);
 }
-#worlds :is(strong, span, em) {
+#worlds :is(strong, span, small, em) {
   padding-inline: 0.9rem;
 }
 #worlds img {
@@ -138,6 +138,10 @@ select:hover {
 #worlds span {
   font-size: 0.88rem;
   color: #d9c8ee;
+}
+#worlds small {
+  font-size: 0.88rem;
+  color: var(--cyan);
 }
 #worlds em {
   margin-top: auto;

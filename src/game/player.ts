@@ -75,6 +75,18 @@ export class Player {
     this.wantedZoom = Math.min(Math.max(this.wantedZoom * (1 + zoom * dt * 0.9), 12), 60)
   }
 
+  /** Vitesse dans le repère du héros ; 1 = allure normale. */
+  pace() {
+    const { x, y, z } = this.velocity
+    const sin = Math.sin(this.yaw)
+    const cos = Math.cos(this.yaw)
+    return {
+      side: (x * cos - z * sin) / SPEED,
+      forward: (-x * sin - z * cos) / SPEED,
+      lift: y / SPEED,
+    }
+  }
+
   /** Place la vitre derrière la lanterne, plus près s'il y a un mur entre les deux. */
   follow(dt: number, height: number) {
     this.zoom += (this.wantedZoom - this.zoom) * Math.min(dt * 6, 1)

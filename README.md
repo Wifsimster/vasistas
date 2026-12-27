@@ -6,14 +6,16 @@ Une télé qui devient fenêtre. La webcam suit ta tête, l'image se recalcule p
 
 ## Quatre mondes
 
-| Monde | But |
-|---|---|
-| Le Carrefour des neiges | Retrouver les étoiles pour rallumer le grand sapin |
-| Les Abysses de corail | Rapporter les perles au phare englouti |
-| L'Archipel des lanternes | Rendre ses flammes au cerisier géant |
-| La Vallée du grand moulin | Rapporter les épis d'or au moulin arrêté |
+| Monde | Tu es | But |
+|---|---|---|
+| Le Carrefour des neiges | Une lanterne de papier | Retrouver les étoiles pour rallumer le grand sapin |
+| Les Abysses de corail | Un poisson voile | Rapporter les perles au phare englouti |
+| L'Archipel des lanternes | Un petit dragon | Rendre ses flammes au cerisier géant |
+| La Vallée du grand moulin | Un bourdon | Rapporter les épis d'or au moulin arrêté |
 
-![La Vallée du grand moulin](docs/captures/campagne.jpg)
+![Le poisson voile dans les abysses](docs/captures/abysses.jpg)
+
+![Le bourdon dans la vallée du grand moulin](docs/captures/campagne.jpg)
 
 ## Règles
 
@@ -59,7 +61,7 @@ Node 26, puis `npm install` et `npm run dev` : le jeu s'ouvre dans Chrome sur `h
 | `src/parallax` | Suivi de la tête (MediaPipe) et projection de la fenêtre |
 | `src/world` | Ce que les mondes partagent : matière peinte, reflets, collisions |
 | `src/worlds` | Un dossier par monde ; `plan.ts` y place obstacles et objets, sans affichage |
-| `src/game` | Manette, lanterne, règles, objets à trouver, musique |
+| `src/game` | Manette, déplacements, règles, objets à trouver, musique |
 | `src-tauri` | L'application Windows |
 
 `npm run check` et `npm test` vérifient le code. Fusionner un `feat:` ou un `fix:` dans `main` construit le MSI, l'essaie sous Windows et publie la version. Les jeux installés la proposent à l'accueil.

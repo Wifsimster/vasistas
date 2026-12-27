@@ -5,21 +5,25 @@ import {
   type MeshLambertMaterialParameters,
 } from "three"
 import { NOISE } from "./glsl"
+import { animate, type Motion, motionKey } from "./motion"
 
 /**
  * Matière peinte : la lumière tombe en aplats aux bords doux, et des coups de pinceau cassent
  * les surfaces unies. `grain` règle la force du pinceau.
  */
 export function painted(
-  options: MeshLambertMaterialParameters & { grain?: number; both?: boolean } = {},
+  options: MeshLambertMaterialParameters & { grain?: number; both?: boolean } & Motion = {},
 ) {
-  const { grain = 1, both = false, ...rest } = options
+  const { grain = 1, both = false, clock, swim, joints, ...rest } = options
+  const motion = { clock, swim, joints }
+  // Une figure mobile emporte sa peinture ; sur le décor, elle est fixée au monde.
+  const carried = !!(swim || joints || clock)
   const material = new MeshLambertMaterial({
     vertexColors: true,
     side: both ? DoubleSide : FrontSide,
     ...rest,
   })
-  material.customProgramCacheKey = () => `peint-${grain}`
+  material.customProgramCacheKey = () => `peint-${grain}-${carried}-${motionKey(motion)}`
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vPlace;")
@@ -27,12 +31,17 @@ export function painted(
         "#include <project_vertex>",
         /* glsl */ `
         #include <project_vertex>
-        vec4 place = vec4(transformed, 1.0);
+        ${
+          carried
+            ? "vPlace = position * 2.0;"
+            : `vec4 place = vec4(position, 1.0);
         #ifdef USE_INSTANCING
           place = instanceMatrix * place;
         #endif
-        vPlace = (modelMatrix * place).xyz;`,
+        vPlace = (modelMatrix * place).xyz;`
+        }`,
       )
+    animate(shader, motion)
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\nvarying vec3 vPlace;\n${NOISE}`)
       .replace(
@@ -48,6 +57,7 @@ export function painted(
         float wide = noise(s * vec2(0.55, 2.1)) + noise(s * vec2(1.7, 6.0) + 7.0) * 0.6;
         float stroke = smoothstep(0.62, 0.70, wide) - smoothstep(1.02, 1.10, wide) * 1.6;
         outgoingLight *= 1.0 + (stroke - 0.25) * ${(0.17 * grain).toFixed(3)};
+        ${clock ? "// Le héros porte sa lampe : elle ne doit pas le brûler.\n outgoingLight = min(outgoingLight, diffuseColor.rgb * 1.15);" : ""}
         #include <opaque_fragment>`,
       )
   }
