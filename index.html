@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Vasistas</title>
+    <link rel="icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+
+    <div id="hud" hidden>
+      <p id="count"><span class="star">★</span> <b>0</b> / 12</p>
+      <p id="message" role="status"></p>
+      <p id="help"></p>
+    </div>
+
+    <section id="title" class="panel">
+      <h1>Vasistas</h1>
+      <div id="worlds" class="menu" role="group" aria-label="Monde"></div>
+      <p class="lead"></p>
+      <div class="menu">
+        <button id="play" class="main">Jouer</button>
+        <button class="track"></button>
+        <button class="settings-open">Réglages</button>
+        <button class="quit" hidden>Quitter</button>
+      </div>
+      <p class="tracking"></p>
+    </section>
+
+    <section id="pause" class="panel" hidden>
+      <h2>Pause</h2>
+      <div class="menu">
+        <button id="resume" class="main">Reprendre</button>
+        <button class="track"></button>
+        <button class="settings-open">Réglages</button>
+        <button id="restart">Recommencer</button>
+        <button id="leave">Changer de monde</button>
+        <button class="quit" hidden>Quitter</button>
+      </div>
+      <p class="tracking"></p>
+      <dl id="controls"></dl>
+    </section>
+
+    <section id="settings" class="panel" hidden>
+      <h2>Réglages</h2>
+      <div class="menu">
+        <label>Taille de l'écran <output></output>
+          <input type="range" name="diagonal" min="11" max="100" step="1" data-unit=" pouces" /></label>
+        <label>Relief <output></output>
+          <input type="range" name="strength" min="0.4" max="3" step="0.1" data-unit="×" /></label>
+        <label>Volume <output></output>
+          <input type="range" name="volume" min="0" max="1" step="0.05" data-unit="%" /></label>
+        <label>Webcam <select id="camera"></select></label>
+        <label>Angle de la webcam <output></output>
+          <input type="range" name="fov" min="45" max="120" step="1" data-unit="°" /></label>
+        <p id="distance" class="note"></p>
+        <button id="recenter">Je suis au centre</button>
+        <button id="back" class="main">Retour</button>
+      </div>
+    </section>
+
+    <button id="update" hidden></button>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

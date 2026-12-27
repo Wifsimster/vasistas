@@ -1,0 +1,206 @@
+:root {
+  --ink: #160a26;
+  --cream: #ffe9c4;
+  --pink: #ff4f9a;
+  --cyan: #3fe6ee;
+  --amber: #ffb443;
+  color-scheme: dark;
+  font:
+    600 clamp(16px, 2.1vh, 34px) / 1.4 "Segoe UI Variable Text",
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+  color: var(--cream);
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--ink);
+}
+body.playing {
+  cursor: none;
+}
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.panel {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(30rem, 100vw);
+  padding: 2rem 2.6rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 1.1rem;
+  overflow-y: auto;
+  background: linear-gradient(90deg, rgb(22 10 38 / 0.94) 65%, transparent);
+}
+h1,
+h2 {
+  font:
+    900 4.4rem / 1 "Segoe UI Variable Display",
+    "Segoe UI Black",
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.045em;
+  color: var(--cream);
+  text-shadow:
+    0 0 0.5em rgb(255 79 154 / 0.75),
+    0.035em 0.045em 0 var(--pink);
+}
+h2 {
+  font-size: 2.5rem;
+}
+.lead {
+  max-width: 20rem;
+}
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  width: 19rem;
+  max-width: 100%;
+}
+
+button,
+select {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  padding: 0.6rem 1rem;
+  background: rgb(74 42 104 / 0.75);
+  border: 2px solid #7a4a96;
+  border-radius: 0.3rem;
+  cursor: pointer;
+}
+button.main {
+  background: var(--pink);
+  border-color: var(--pink);
+  color: var(--ink);
+  font-weight: 800;
+}
+button:hover,
+select:hover {
+  border-color: var(--cyan);
+}
+:is(button, select, input):focus-visible {
+  outline: 3px solid var(--cyan);
+  outline-offset: 3px;
+}
+#worlds {
+  gap: 0;
+}
+#worlds button {
+  border-radius: 0;
+  border-width: 0 0 0 4px;
+  border-color: #7a4a96;
+  background: none;
+  padding: 0.4rem 0.9rem;
+  color: #cdb8e8;
+}
+#worlds button[aria-pressed="true"] {
+  border-color: var(--amber);
+  color: var(--cream);
+  background: rgb(74 42 104 / 0.75);
+}
+#worlds.loading {
+  opacity: 0.5;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.15rem 0.6rem;
+}
+label :is(input, select) {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+input[type="range"] {
+  accent-color: var(--cyan);
+  height: 1.6rem;
+}
+output {
+  color: var(--amber);
+  font-variant-numeric: tabular-nums;
+}
+.note,
+.tracking {
+  font-size: 0.85rem;
+  max-width: 21rem;
+  color: #cdb8e8;
+}
+.tracking.error {
+  color: #ffb0b0;
+}
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.1rem 1rem;
+  font-size: 0.85rem;
+}
+dt {
+  color: var(--cyan);
+}
+dd {
+  margin: 0;
+}
+
+#hud p {
+  position: fixed;
+  text-shadow:
+    0 0 0.5em var(--ink),
+    0 0.08em 0.15em var(--ink);
+}
+#count {
+  top: 2.2vh;
+  left: 2vw;
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+}
+#count .star {
+  color: var(--amber);
+}
+#message {
+  left: 50%;
+  bottom: 11vh;
+  translate: -50% 0;
+  padding: 0.5rem 1.2rem;
+  max-width: 80vw;
+  text-align: center;
+  font-size: 1.25rem;
+  background: rgb(22 10 38 / 0.82);
+  border-radius: 0.3rem;
+  transition: opacity 0.3s;
+}
+#message:empty {
+  opacity: 0;
+}
+#help {
+  bottom: 2.2vh;
+  left: 2vw;
+  font-size: 0.85rem;
+}
+#update {
+  position: fixed;
+  top: 2.2vh;
+  right: 2vw;
+  border-color: var(--cyan);
+}

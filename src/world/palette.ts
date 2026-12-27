@@ -1,0 +1,13 @@
+/** Couleurs de la vidéo : nuit prune et magenta, néons cyan et rose, lumières chaudes. */
+export const INK = "#1c0f2e"
+export const PLUM = "#2c1a45"
+export const VIOLET = "#4a2a68"
+export const WINE = "#7a2450"
+export const MAGENTA = "#c22f68"
+export const HAZE = "#7d2f74"
+export const PINK = "#ff4f9a"
+export const CYAN = "#3fe6ee"
+export const TEAL = "#1f8f9c"
+export const AMBER = "#ffb443"
+export const CREAM = "#ffe6b0"
+export const SNOW = "#d9cdf0"

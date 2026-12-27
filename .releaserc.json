@@ -1,0 +1,17 @@
+{
+  "branches": ["main"],
+  "tagFormat": "v${version}",
+  "plugins": [
+    "@semantic-release/commit-analyzer",
+    "@semantic-release/release-notes-generator",
+    [
+      "@semantic-release/github",
+      {
+        "assets": [
+          { "path": "release/Vasistas.msi", "label": "Vasistas pour Windows (Vasistas.msi)" },
+          { "path": "release/latest.json" }
+        ]
+      }
+    ]
+  ]
+}

@@ -1,0 +1,121 @@
+name: Vasistas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: vasistas-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Relecture et essais
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+
+  version:
+    name: Prochaine version
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 26 }
+      # Vide : rien à publier.
+      - id: next
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -o pipefail
+          npm ci --ignore-scripts --no-audit --no-fund --prefix tools/publication
+          tools/publication/node_modules/.bin/semantic-release --dry-run | tee dry-run.log
+          echo "version=$(grep -oP 'next release version is \K[0-9]+\.[0-9]+\.[0-9]+' dry-run.log | head -1 || true)" >> "$GITHUB_OUTPUT"
+
+  windows:
+    name: Le jeu pour Windows
+    needs: version
+    if: needs.version.outputs.version != ''
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 26, cache: npm }
+      - run: rustup toolchain install stable --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          cache-on-failure: true
+      - run: npm ci
+      - run: npm version $env:VERSION --no-git-tag-version
+      - run: npx tauri build --bundles msi
+      - name: Ranger l'installeur
+        shell: bash
+        run: mkdir release && cp src-tauri/target/release/bundle/msi/*.msi release/Vasistas.msi
+      - name: Installer, jouer et désinstaller, sans carte graphique
+        shell: pwsh
+        run: ./tools/essai.ps1 -Msi release/Vasistas.msi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        continue-on-error: true
+        with: { name: essai, path: essai, if-no-files-found: ignore }
+      # Seule étape à voir la clé : ni la compilation ni les dépendances du jeu n'y ont accès.
+      - name: Signer pour les mises à jour
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: |
+          npx --no-install tauri signer sign release/Vasistas.msi
+          node tools/latest.mjs "$VERSION" release
+      # Par le cache et non par un artefact : le stockage des artefacts est partagé par tout le compte.
+      - uses: actions/cache/save@v6
+        with:
+          key: jeu-${{ github.sha }}-${{ github.run_id }}
+          path: release
+          enableCrossOsArchive: true
+
+  release:
+    name: Publication
+    needs: [check, version, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 26 }
+      - uses: actions/cache/restore@v6
+        with:
+          key: jeu-${{ github.sha }}-${{ github.run_id }}
+          path: release
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      # Versions figées : ce que ces paquets publient, chaque jeu installé ira le chercher.
+      - run: npm ci --ignore-scripts --no-audit --no-fund --prefix tools/publication
+      - run: tools/publication/node_modules/.bin/semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
