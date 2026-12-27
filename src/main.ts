@@ -339,6 +339,15 @@ async function toggleFullscreen() {
 
 if ("__TAURI_INTERNALS__" in window) {
   for (const button of document.querySelectorAll<HTMLElement>(".quit")) button.hidden = false
+  // Windows ne donne la manette qu'à la page active : la fenêtre seule ne suffit pas.
+  const focusPage = async () =>
+    (await import("@tauri-apps/api/webview")).getCurrentWebview().setFocus()
+  import("@tauri-apps/api/window").then(({ getCurrentWindow }) =>
+    getCurrentWindow().onFocusChanged(({ payload }) => {
+      if (payload && !document.hasFocus()) focusPage()
+    }),
+  )
+  focusPage()
   onClick(".quit", async () => (await import("@tauri-apps/api/window")).getCurrentWindow().close())
 }
 
@@ -425,6 +434,14 @@ function frame() {
   if (panel) {
     navigate(input, now)
     showTracking(now)
+    setText(
+      "#pad",
+      input.gamepad
+        ? "Manette prête."
+        : document.hasFocus()
+          ? "Manette : appuie sur un bouton pour la réveiller."
+          : "Manette : clique d'abord dans le jeu, puis appuie sur un bouton.",
+    )
     if (input.hit("b") || (input.hit("menu") && panel !== "title")) goBack()
   } else {
     if (input.hit("menu")) goBack()

@@ -32,6 +32,14 @@ export function stick(x: number, y: number, dead = 0.16): [number, number] {
   return [x * k, y * k]
 }
 
+/** Croix des manettes non standard : un seul axe, huit directions de -1 à 1, au-delà au repos. */
+export function hat({ mapping, axes }: Pick<Gamepad, "mapping" | "axes">): [number, number] {
+  const value = axes[9]
+  if (mapping === "standard" || value === undefined || Math.abs(value) > 1.01) return [0, 0]
+  const turn = ((value + 1) / 2) * 7 * (Math.PI / 4)
+  return [Math.round(Math.sin(turn)) + 0, 0 - Math.round(Math.cos(turn))]
+}
+
 export class Input {
   move: [number, number] = [0, 0]
   look: [number, number] = [0, 0]
@@ -43,6 +51,7 @@ export class Input {
   private keys = new Set<string>()
   private held = new Set<Button>()
   private pressed = new Set<Button>()
+  private seen = new Map<number, { pressed: string; axes: number[] }>()
   private repeatAt = 0
 
   constructor() {
@@ -56,13 +65,19 @@ export class Input {
 
   /** À appeler une fois par image. */
   poll() {
-    const pads = navigator.getGamepads().filter((p): p is Gamepad => p?.mapping === "standard")
-    const active = (p: Gamepad) =>
-      p.buttons.some((b) => b.pressed) || p.axes.some((a) => Math.abs(a) > 0.4)
-    this.gamepad =
-      pads.find(active) ?? pads.find((p) => p.index === this.gamepad?.index) ?? pads[0] ?? null
-    const pad = this.gamepad
-    if (pad && active(pad)) this.usesGamepad = true
+    // Les manettes au format Xbox d'abord, puis les autres.
+    const pads = navigator
+      .getGamepads()
+      .filter((p) => p !== null)
+      .sort((a, b) => Number(b.mapping === "standard") - Number(a.mapping === "standard"))
+    const moved = pads.filter((p) => this.changed(p))
+    const pad =
+      moved.find((p) => p.index === this.gamepad?.index) ??
+      moved[0] ??
+      pads.find((p) => p.index === this.gamepad?.index) ??
+      null
+    this.gamepad = pad
+    if (moved.length) this.usesGamepad = true
 
     const key = (...codes: string[]) => (codes.some((c) => this.keys.has(c)) ? 1 : 0)
     const add = (a: [number, number], b: [number, number]): [number, number] => {
@@ -83,13 +98,40 @@ export class Input {
     this.lift =
       trigger(BUTTONS.rt) - trigger(BUTTONS.lt) + key("Space") - key("ControlLeft", "KeyC")
 
+    const cross = pad ? hat(pad) : [0, 0]
+    const arrows: Partial<Record<Button, boolean>> = {
+      left: cross[0] < 0,
+      right: cross[0] > 0,
+      up: cross[1] < 0,
+      down: cross[1] > 0,
+    }
     this.pressed.clear()
     for (const name of Object.keys(BUTTONS) as Button[]) {
-      const down = pad?.buttons[BUTTONS[name]]?.pressed || key(...(KEYS[name] ?? [])) === 1
+      const down =
+        pad?.buttons[BUTTONS[name]]?.pressed || arrows[name] || key(...(KEYS[name] ?? [])) === 1
       if (down && !this.held.has(name)) this.pressed.add(name)
       if (down) this.held.add(name)
       else this.held.delete(name)
     }
+  }
+
+  /**
+   * Quelqu'un touche-t-il cette manette ? On compare à sa dernière position : un volant ou une
+   * manette virtuelle dont un axe reste bloqué ne prend pas la main.
+   */
+  private changed({ index, buttons, axes }: Gamepad) {
+    const pressed = buttons.map((b) => Number(b.pressed)).join("")
+    const before = this.seen.get(index)
+    if (
+      before
+        ? before.pressed === pressed && axes.every((a, i) => Math.abs(a - before.axes[i]) < 0.3)
+        : !pressed.includes("1")
+    ) {
+      if (!before) this.seen.set(index, { pressed, axes: [...axes] })
+      return false
+    }
+    this.seen.set(index, { pressed, axes: [...axes] })
+    return true
   }
 
   down = (button: Button) => this.held.has(button)

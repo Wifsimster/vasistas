@@ -1,13 +1,24 @@
 import { Vector3 } from "three"
 import { describe, expect, it } from "vitest"
 import { Space } from "../world/space"
-import { stick } from "./input"
+import { hat, stick } from "./input"
 
 describe("manette", () => {
   it("ignore un stick au repos et atteint le maximum au bord", () => {
     expect(stick(0.1, -0.08)).toEqual([0, 0])
     expect(stick(0, 1)).toEqual([0, 1])
     expect(Math.hypot(...stick(0.8, 0.8))).toBeCloseTo(1)
+  })
+})
+
+describe("croix d'une manette non standard", () => {
+  const cross = (value: number) => hat({ mapping: "", axes: [0, 0, 0, 0, 0, 0, 0, 0, 0, value] })
+  it("lit les directions et le repos", () => {
+    expect(cross(-1)).toEqual([0, -1])
+    expect(cross(-0.43)).toEqual([1, 0])
+    expect(cross(0.14)).toEqual([0, 1])
+    expect(cross(0.71)).toEqual([-1, 0])
+    expect(cross(3.28)).toEqual([0, 0])
   })
 })
 

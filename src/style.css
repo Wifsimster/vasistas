@@ -97,7 +97,8 @@ button:hover,
 select:hover {
   border-color: var(--cyan);
 }
-:is(button, select, input):focus-visible {
+/* Pas de :focus-visible : après un clic, il cacherait le choix fait à la manette. */
+:is(button, select, input):focus {
   outline: 3px solid var(--cyan);
   outline-offset: 3px;
 }
