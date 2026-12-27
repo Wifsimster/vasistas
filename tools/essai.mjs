@@ -5,9 +5,11 @@ const folder = process.argv[2]
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 
 let page
+let seen = "port fermé"
 for (let i = 0; !page; i++) {
-  if (i > 60) throw new Error("le jeu ne s'ouvre pas")
+  if (i > 90) throw new Error(`le jeu ne s'ouvre pas : ${seen}`)
   const list = await fetch("http://127.0.0.1:9222/json").then((r) => r.json(), () => [])
+  if (list.length) seen = list.map((p) => `${p.type} ${p.url}`).join(", ")
   page = list.find((p) => p.type === "page" && p.url.includes("tauri.localhost"))
   if (!page) await sleep(1000)
 }

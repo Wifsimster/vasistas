@@ -15,12 +15,19 @@ $game = "$env:ProgramFiles\Vasistas\vasistas.exe"
 Assert (Test-Path $game) "il manque $game"
 
 # Pas de webcam ni de carte graphique ici : une fausse webcam, et le rendu logiciel.
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222 --use-fake-device-for-media-stream --use-fake-ui-for-media-stream --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist'
+# WebView2 ignore ici sa variable d'environnement : on passe par la stratégie de la machine, retirée à la fin.
+$arguments = '--remote-debugging-port=9222 --use-fake-device-for-media-stream --use-fake-ui-for-media-stream --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist'
+$policy = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+if (-not (Test-Path $policy)) { New-Item -Force $policy | Out-Null }
+Set-ItemProperty $policy -Name 'vasistas.exe' -Value $arguments
 $run = Start-Process $game -PassThru
 try {
     node tools/essai.mjs $Folder
     Assert ($LASTEXITCODE -eq 0) 'le jeu ne passe pas son essai'
-} finally { if (-not $run.HasExited) { Stop-Process $run -Force } }
+} finally {
+    Remove-ItemProperty $policy -Name 'vasistas.exe'
+    if (-not $run.HasExited) { Stop-Process $run -Force }
+}
 Start-Sleep 2
 
 Msiexec '/x'
