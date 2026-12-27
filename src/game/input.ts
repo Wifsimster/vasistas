@@ -39,6 +39,7 @@ export class Input {
   gamepad: Gamepad | null = null
   /** Dernier appareil utilisé : l'aide affichée s'y adapte. */
   usesGamepad = false
+  vibrates = true
   private keys = new Set<string>()
   private held = new Set<Button>()
   private pressed = new Set<Button>()
@@ -111,7 +112,7 @@ export class Input {
   }
 
   rumble(strong: number, weak: number, duration: number) {
-    if (!this.usesGamepad) return
+    if (!this.usesGamepad || !this.vibrates) return
     this.gamepad?.vibrationActuator
       ?.playEffect("dual-rumble", { duration, strongMagnitude: strong, weakMagnitude: weak })
       .catch(() => {})

@@ -54,6 +54,15 @@ export class Renderer {
           float edge = smoothstep(0.0025, 0.012, max(h, v) / c);
           float away = 1.0 / c - near;
           edge *= 1.0 - smoothstep(40.0, 130.0, away) * 0.85;
+          // Les blés, trop fins pour être cernés, s'annoncent par leur transparence.
+          vec4 solid = vec4(
+            texture2D(image, vUv + vec2(texel.x, 0.0) * width).a,
+            texture2D(image, vUv - vec2(texel.x, 0.0) * width).a,
+            texture2D(image, vUv + vec2(0.0, texel.y) * width).a,
+            texture2D(image, vUv - vec2(0.0, texel.y) * width).a);
+          float opaque = min(min(solid.x, solid.y), min(solid.z, min(solid.w, texture2D(image, vUv).a)));
+          // Les lumières additives s'y cumulent au-delà de 1.
+          edge *= clamp(opaque, 0.0, 1.0);
           // Le trait s'efface devant les néons, qui éclairent plus fort que l'encre.
           edge *= 1.0 - smoothstep(0.9, 1.6, max(color.r, max(color.g, color.b)));
           gl_FragColor = vec4(mix(color, vec3(0.012, 0.004, 0.03), edge * 0.82), 1.0);

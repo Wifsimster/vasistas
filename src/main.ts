@@ -11,6 +11,7 @@ import {
 import { Sound } from "./game/audio"
 import { Input } from "./game/input"
 import { Player } from "./game/player"
+import { clock, Match } from "./game/rules"
 import { Treasures } from "./game/treasures"
 import { HeadTracker } from "./parallax/tracker"
 import { lookThroughWindow, physicalSize } from "./parallax/window"
@@ -19,13 +20,17 @@ import { save, settings } from "./settings"
 import {
   $,
   bindSettings,
+  closePanel,
+  enterPanel,
   listCameras,
   navigate,
   onClick,
   openPanel,
+  type Panel,
   setText,
   show,
   showControls,
+  showScore,
   showWorlds,
 } from "./ui"
 import { lookForUpdate } from "./updates"
@@ -33,8 +38,6 @@ import { Lantern } from "./world/lantern"
 import { halo } from "./world/sprites"
 import type { World, WorldInfo } from "./world/world"
 import { WORLDS } from "./worlds"
-
-const TOTAL = 12
 
 const renderer = new Renderer($<HTMLCanvasElement>("#view"))
 const scene = new Scene()
@@ -46,7 +49,7 @@ const camera = new PerspectiveCamera()
 
 let info: WorldInfo = WORLDS.find((w) => w.id === settings.world) ?? WORLDS[0]
 let world: World = info.create()
-let treasures = new Treasures(world, glowMap)
+let treasures = new Treasures(world, glowMap, settings.count)
 const player = new Player(world.space)
 player.glass.add(camera)
 scene.add(lantern.object, player.glass)
@@ -56,7 +59,9 @@ const sound = new Sound()
 const tracker = new HeadTracker()
 
 let started = false
-let elapsed = 0
+let match = newMatch()
+/** Instant où montrer le résultat, une fois la fête vue. */
+let resultAt = Infinity
 let party = 0
 let flash = 0
 let messageUntil = 0
@@ -68,8 +73,14 @@ function enterWorld() {
   player.enter(world.space)
   sound.tune(info.music)
   party = 0
-  setText("#title .lead", info.goal)
-  showWorlds(WORLDS, info.id, load)
+  setText(".goal", info.goal)
+}
+
+const listWorlds = () => showWorlds(WORLDS, info.id, choose)
+
+function newMatch() {
+  const { count, minutes, helps } = settings
+  return new Match({ count, minutes, helps })
 }
 
 /** Rend au PC la mémoire graphique du monde quitté. */
@@ -93,7 +104,7 @@ function load(id: string) {
   world.release?.()
   info = WORLDS.find((w) => w.id === id) ?? WORLDS[0]
   world = info.create()
-  treasures = new Treasures(world, glowMap)
+  treasures = new Treasures(world, glowMap, settings.count)
   settings.world = info.id
   save()
   enterWorld()
@@ -187,64 +198,124 @@ function moveEye(now: number, dt: number, screen: { width: number; height: numbe
 
 // --- Menus ----------------------------------------------------------------------------------
 
+/** Reprend la partie en cours. */
 function play() {
-  sound.start(settings.volume)
-  if (!started) {
-    started = true
-    say(
-      `Appuie sur ${input.usesGamepad ? "X" : "F"} si tu es perdu. Penche-toi pour voir derrière les obstacles.`,
-      6,
-    )
-  }
+  sound.start()
   show()
 }
 
+/** Nouvelle partie dans ce monde, avec les règles choisies. */
 function restart() {
-  treasures.reset()
+  match = newMatch()
+  resultAt = Infinity
+  treasures.reset(settings.count)
   player.reset()
-  elapsed = 0
+  started = true
   setText("#count b", "0")
+  setText("#total", String(settings.count))
   play()
+  const key = input.usesGamepad ? "X" : "F"
+  say(
+    match.helpsLeft > 0
+      ? `Appuie sur ${key} si tu es perdu. Penche-toi pour voir derrière les obstacles.`
+      : "Pas d'aide cette fois. Penche-toi pour voir derrière les obstacles.",
+    6,
+  )
 }
 
-/** Retour à l'accueil, pour changer de monde. */
+function choose(id: string) {
+  load(id)
+  restart()
+}
+
+/** Retour au choix du monde. */
 function leave() {
-  treasures.reset()
+  match = newMatch()
+  resultAt = Infinity
+  treasures.reset(settings.count)
   player.reset()
-  elapsed = 0
   started = false
-  setText("#count b", "0")
+  listWorlds()
   show("title")
+  enterPanel("choice")
 }
 
-onClick("#play", play)
-onClick("#resume", play)
-onClick("#restart", restart)
-onClick("#leave", leave)
-onClick(".track", toggleTracking)
-onClick(".settings-open", () => {
-  listCameras()
-  show("settings")
+function showResult() {
+  resultAt = Infinity
+  const won = match.outcome === "won"
+  const key = match.recordKey(info.id)
+  const best = settings.records[key]
+  const beaten = won && (!best || match.elapsed < best)
+  if (beaten) {
+    settings.records[key] = match.elapsed
+    save()
+  }
+  showScore(
+    won ? info.words.done : "Temps écoulé",
+    [
+      ["Objets trouvés", `${treasures.found.size} sur ${treasures.total}`],
+      ["Temps", clock(match.elapsed)],
+      ["Aides utilisées", String(match.helpsUsed)],
+    ],
+    beaten
+      ? best
+        ? `Nouveau record ! L'ancien était de ${clock(best)}.`
+        : "Premier record dans ce monde !"
+      : best
+        ? `Record à battre : ${clock(best)}`
+        : "",
+    won,
+  )
+  show("result")
+}
+
+onClick("#play", () => {
+  listWorlds()
+  enterPanel("choice")
 })
-const leaveSettings = () => show(started ? "pause" : "title")
-onClick("#back", leaveSettings)
+onClick("#resume", play)
+onClick("#stay", play)
+onClick(".restart", restart)
+onClick(".leave", leave)
+onClick(".track", toggleTracking)
+onClick("[data-back]", goBack)
+for (const button of document.querySelectorAll<HTMLElement>("[data-open]"))
+  button.addEventListener("click", () => {
+    if (button.dataset.open === "settings") listCameras()
+    enterPanel(button.dataset.open as Panel)
+  })
 onClick("#recenter", () => {
   setText("#recenter", recenter() ? "C'est noté" : "Visage non trouvé")
   setTimeout(() => setText("#recenter", "Je suis au centre"), 1500)
 })
-$("#camera").addEventListener("change", (e) => {
+$("#camera").addEventListener("input", (e) => {
   settings.camera = (e.target as HTMLSelectElement).value
   save()
   if (tracker.running) startTracking()
 })
-bindSettings(() => {
+function applySettings() {
   tracker.fov = settings.fov
-  sound.volume(settings.volume)
-})
+  sound.mix(settings)
+  input.vibrates = !!settings.rumble
+  player.turn = settings.turn
+  player.tilt = settings.invert ? -1 : 1
+  $("#help").hidden = !settings.tips
+  // Automatique repart du maximum, puis baisse si le PC peine.
+  const quality = settings.quality || 1
+  if (quality !== renderer.quality && settings.quality !== shownQuality) {
+    renderer.quality = quality
+    renderer.resize()
+  }
+  shownQuality = settings.quality
+  listWorlds()
+}
+let shownQuality = -1
+bindSettings(applySettings)
 
 function goBack() {
-  if (openPanel() === "settings") leaveSettings()
-  else if (openPanel() === "pause") play()
+  if (closePanel()) return
+  if (openPanel() === "pause") play()
+  else if (openPanel() === "result") leave()
   else if (!openPanel()) show("pause")
 }
 window.addEventListener("keydown", (e) => {
@@ -327,6 +398,7 @@ let slow = 0
 
 /** Baisse la définition si le PC peine, plutôt que de saccader. */
 function adapt(frame: number) {
+  if (settings.quality) return
   slow = frame > 1 / 45 ? slow + frame : Math.max(0, slow - frame * 2)
   if (slow < 2 || renderer.quality <= 0.5) return
   slow = 0
@@ -334,12 +406,18 @@ function adapt(frame: number) {
   renderer.resize()
 }
 
+/** Réveil du monde, sur douze, quel que soit le nombre d'objets de la partie. */
+const wake = () => Math.round((treasures.found.size / treasures.total) * 12)
+
+const NOWHERE = new Vector3(0, 1e6, 0)
+
 function frame() {
   const now = performance.now() / 1000
   const raw = now - last
   last = now
   const dt = Math.min(raw, 0.05)
-  if (raw < 0.25) adapt(raw)
+  // Un à-coup isolé ne compte presque pas, une lenteur continue si.
+  adapt(Math.min(raw, 0.25))
 
   input.poll()
   showControls(input.usesGamepad)
@@ -351,13 +429,17 @@ function frame() {
   } else {
     if (input.hit("menu")) goBack()
     player.steer(input, dt)
-    elapsed += treasures.found.size < TOTAL ? dt : 0
+    if (now > resultAt) showResult()
     if (input.hit("y"))
       say(recenter() ? "Vue recentrée sur ta tête." : "Je ne vois pas ton visage.", 2)
-    if (input.hit("x")) {
-      const target = treasures.point(player.position)
-      sound.pulse()
-      if (target) say(`${target.spot.hint} (${Math.round(target.distance)} m)`)
+    if (input.hit("x") && match.outcome === "playing") {
+      if (match.help()) {
+        const target = treasures.point(player.position)
+        sound.pulse()
+        const { helpsLeft } = match
+        const rest = helpsLeft === Infinity ? "" : `. Aides restantes : ${helpsLeft}`
+        if (target) say(`${target.spot.hint} (${Math.round(target.distance)} m)${rest}`)
+      } else say("Tu n'as plus d'aide.", 2)
     }
   }
   // Accueil : le monde défile doucement derrière le titre.
@@ -377,20 +459,35 @@ function frame() {
   lookThroughWindow(camera, eye.clone().multiplyScalar(scale), player.zoom, height, 420)
   camera.updateMatrixWorld()
 
-  const caught = treasures.update(now, dt, player.position)
+  // Perdu, ou en pause : on ne ramasse plus rien.
+  const playing = !openPanel() && match.outcome !== "lost"
+  const caught = treasures.update(now, dt, playing ? player.position : NOWHERE)
   if (caught !== undefined) {
     const count = treasures.found.size
     setText("#count b", String(count))
     flash = 1
-    if (count === TOTAL) {
-      sound.finale()
-      input.rumble(1, 1, 900)
-      const minutes = Math.floor(elapsed / 60)
-      say(`${info.words.done} Tu as mis ${minutes} min ${Math.floor(elapsed % 60)} s.`, 12)
-    } else {
+    if (count < treasures.total) {
       sound.collect(count)
       input.rumble(0.5, 0.9, 260)
-      say(count === TOTAL - 1 ? info.words.last : info.words.found, 3)
+      say(count === treasures.total - 1 ? info.words.last : info.words.found, 3)
+    }
+  }
+  if (!openPanel() && match.outcome === "playing") {
+    // Temps réel : un PC lent n'accorde pas de secondes en plus.
+    const outcome = match.advance(Math.min(raw, 1), treasures.found.size)
+    const { left } = match
+    $("#clock").hidden = left === undefined
+    setText("#clock", clock(Math.ceil(left ?? 0)))
+    $("#clock").classList.toggle("urgent", (left ?? 60) <= 30)
+    if (outcome === "won") {
+      sound.finale()
+      input.rumble(1, 1, 900)
+      say(info.words.done, 7)
+      resultAt = now + 7
+    } else if (outcome === "lost") {
+      sound.lost()
+      input.rumble(0.8, 0.2, 500)
+      showResult()
     }
   }
   if (messageUntil && now > messageUntil) {
@@ -398,7 +495,7 @@ function frame() {
     messageUntil = 0
   }
   flash = Math.max(0, flash - dt * 2.2)
-  party += ((treasures.found.size === TOTAL ? 1 : 0) - party) * Math.min(dt * 0.4, 1)
+  party += ((treasures.found.size === treasures.total ? 1 : 0) - party) * Math.min(dt * 0.4, 1)
 
   const speed = player.velocity.length()
   lantern.object.position.copy(player.position)
@@ -407,19 +504,20 @@ function frame() {
   world.update({
     time: now,
     dt,
-    found: treasures.found.size,
+    found: wake(),
     party,
     player: player.position,
     glass: player.glass.position,
     pixels: (renderer.height * camera.position.z) / height,
   })
-  sound.update(speed, treasures.found.size)
+  sound.update(speed, wake())
   world.prepare?.(renderer.webgl, scene, camera)
   renderer.render(scene, camera, flash)
 }
 
 window.addEventListener("resize", () => renderer.resize())
 enterWorld()
+applySettings()
 listCameras()
 show("title")
 if (settings.tracking) startTracking()
@@ -431,12 +529,15 @@ const essai = {
     return treasures
   },
   load,
+  get match() {
+    return match
+  },
   /** Avance d'un coup les animations d'éclairage. */
   settle() {
     world.update({
       time: 1,
       dt: 60,
-      found: treasures.found.size,
+      found: wake(),
       party,
       player: player.position,
       glass: player.glass.position,

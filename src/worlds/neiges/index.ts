@@ -60,7 +60,7 @@ function create(): World {
 export const NEIGES: WorldInfo = {
   id: "neiges",
   name: "Le Carrefour des neiges",
-  goal: "Douze étoiles sont tombées du grand sapin. Retrouve-les dans la ville pour le rallumer.",
+  goal: "Les étoiles du grand sapin sont tombées. Retrouve-les dans la ville pour le rallumer.",
   words: {
     found: "Une étoile de plus : le sapin se rallume.",
     last: "Plus qu'une étoile !",

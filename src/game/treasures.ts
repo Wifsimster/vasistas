@@ -15,6 +15,7 @@ import {
 } from "three"
 import type { Spot } from "../world/space"
 import type { World } from "../world/world"
+import { pickSpots } from "./rules"
 
 const REACH = 2.5
 const TRAIL = 18
@@ -23,11 +24,12 @@ const TRAIL = 18
 export class Treasures {
   readonly object = new Group()
   readonly found = new Set<number>()
+  private active: number[] = []
   private items: { spot: Spot; group: Group; star: Mesh; beam: Mesh }[]
   private trail: InstancedMesh
   private guide = { from: new Vector3(), to: new Vector3(), age: Infinity }
 
-  constructor({ space, treasure: { shape, color } }: World, halo: Texture) {
+  constructor({ space, treasure: { shape, color } }: World, halo: Texture, count: number) {
     const gold = new MeshBasicMaterial({ color: new Color(color).multiplyScalar(1.7) })
     const beamShape = new CylinderGeometry(0.35, 0.35, 60, 12, 1, true).translate(0, 30, 0)
     this.items = space.spots.map((spot) => {
@@ -61,11 +63,20 @@ export class Treasures {
     this.trail = new InstancedMesh(new SphereGeometry(0.13, 8, 6), gold, TRAIL)
     this.trail.frustumCulled = false
     this.object.add(this.trail)
+    this.reset(count)
   }
 
-  reset() {
+  get total() {
+    return this.active.length
+  }
+
+  /** Nouvelle partie avec `count` objets. */
+  reset(count: number) {
     this.found.clear()
-    for (const item of this.items) item.group.visible = true
+    this.active = pickSpots(count, this.items.length)
+    this.items.forEach((item, i) => {
+      item.group.visible = this.active.includes(i)
+    })
     this.guide.age = Infinity
   }
 
@@ -73,8 +84,7 @@ export class Treasures {
     let best: { index: number; distance: number; spot: Spot } | undefined
     this.items.forEach(({ spot, group }, index) => {
       const distance = group.position.distanceTo(from)
-      if (!this.found.has(index) && (!best || distance < best.distance))
-        best = { index, distance, spot }
+      if (group.visible && (!best || distance < best.distance)) best = { index, distance, spot }
     })
     return best
   }
@@ -96,7 +106,7 @@ export class Treasures {
     this.guide.age += dt
     const shine = Math.max(0, 1 - this.guide.age / 5)
     this.items.forEach((item, i) => {
-      if (this.found.has(i)) return
+      if (!item.group.visible) return
       item.star.rotation.y = time * 1.6 + i
       item.star.position.y = Math.sin(time * 1.8 + i) * 0.22
       ;(item.beam.material as MeshBasicMaterial).opacity = item.group.position.equals(this.guide.to)

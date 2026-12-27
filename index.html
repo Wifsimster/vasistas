@@ -11,53 +11,164 @@
     <canvas id="view"></canvas>
 
     <div id="hud" hidden>
-      <p id="count"><span class="star">★</span> <b>0</b> / 12</p>
+      <p id="count"><span class="star">★</span> <b>0</b> / <span id="total">12</span></p>
+      <p id="clock" hidden></p>
       <p id="message" role="status"></p>
       <p id="help"></p>
     </div>
 
     <section id="title" class="panel">
       <h1>Vasistas</h1>
-      <div id="worlds" class="menu" role="group" aria-label="Monde"></div>
-      <p class="lead"></p>
+      <p class="lead">Penche la tête : ta télé devient une fenêtre.</p>
       <div class="menu">
         <button id="play" class="main">Jouer</button>
+        <button data-open="rules">Règles de la partie</button>
+        <button data-open="controls">Commandes</button>
+        <button data-open="settings">Réglages</button>
         <button class="track"></button>
-        <button class="settings-open">Réglages</button>
         <button class="quit" hidden>Quitter</button>
       </div>
       <p class="tracking"></p>
     </section>
 
+    <section id="choice" class="panel wide" hidden>
+      <h2>Choisis un monde</h2>
+      <div id="worlds"></div>
+      <div class="row">
+        <button data-back>Retour</button>
+        <button data-open="rules">Changer les règles</button>
+        <p class="formula"></p>
+      </div>
+    </section>
+
+    <section id="rules" class="panel" hidden>
+      <h2>Règles</h2>
+      <ol>
+        <li>Tu pilotes une lanterne volante. Dans chaque monde, des objets lumineux sont cachés.</li>
+        <li>Touche un objet pour le ramasser. Chacun réveille un peu le monde.</li>
+        <li>Penche-toi pour voir derrière les murs et les arbres.</li>
+        <li>Une aide montre l'objet le plus proche et dit où chercher.</li>
+        <li>Trouve tout pour gagner. Avec une limite de temps, la partie s'arrête à zéro.</li>
+      </ol>
+      <div class="menu">
+        <label>Formule
+          <select id="preset">
+            <option value="balade">Balade</option>
+            <option value="chrono">Contre la montre</option>
+            <option value="defi">Défi</option>
+            <option value="libre">Sur mesure</option>
+          </select></label>
+        <label>Objets à trouver
+          <select name="count">
+            <option value="6">6</option>
+            <option value="9">9</option>
+            <option value="12">12</option>
+          </select></label>
+        <label>Temps
+          <select name="minutes">
+            <option value="0">Sans limite</option>
+            <option value="15">15 minutes</option>
+            <option value="10">10 minutes</option>
+            <option value="5">5 minutes</option>
+            <option value="3">3 minutes</option>
+          </select></label>
+        <label>Aides
+          <select name="helps">
+            <option value="-1">Illimitées</option>
+            <option value="5">5</option>
+            <option value="3">3</option>
+            <option value="1">1</option>
+            <option value="0">Aucune</option>
+          </select></label>
+        <p id="rules-note" class="note" hidden>Ces règles s'appliqueront à la prochaine partie.</p>
+        <button data-back class="main">Retour</button>
+      </div>
+    </section>
+
+    <section id="controls" class="panel" hidden>
+      <h2>Commandes</h2>
+      <dl id="keys"></dl>
+      <p class="note">L'aide suit l'appareil que tu utilises, manette Xbox ou clavier. F11 quitte ou reprend le plein écran.</p>
+      <div class="menu">
+        <button data-back class="main">Retour</button>
+      </div>
+    </section>
+
     <section id="pause" class="panel" hidden>
       <h2>Pause</h2>
+      <p class="lead goal"></p>
       <div class="menu">
         <button id="resume" class="main">Reprendre</button>
+        <button class="restart">Recommencer</button>
+        <button data-open="controls">Commandes</button>
+        <button data-open="settings">Réglages</button>
         <button class="track"></button>
-        <button class="settings-open">Réglages</button>
-        <button id="restart">Recommencer</button>
-        <button id="leave">Changer de monde</button>
+        <button class="leave">Changer de monde</button>
         <button class="quit" hidden>Quitter</button>
       </div>
       <p class="tracking"></p>
-      <dl id="controls"></dl>
+    </section>
+
+    <section id="result" class="panel" hidden>
+      <h2></h2>
+      <dl id="score"></dl>
+      <p id="record" class="lead"></p>
+      <div class="menu">
+        <button class="restart main">Rejouer</button>
+        <button class="leave">Changer de monde</button>
+        <button id="stay">Continuer la balade</button>
+      </div>
     </section>
 
     <section id="settings" class="panel" hidden>
       <h2>Réglages</h2>
       <div class="menu">
+        <h3>Fenêtre</h3>
         <label>Taille de l'écran <output></output>
           <input type="range" name="diagonal" min="11" max="100" step="1" data-unit=" pouces" /></label>
         <label>Relief <output></output>
           <input type="range" name="strength" min="0.4" max="3" step="0.1" data-unit="×" /></label>
-        <label>Volume <output></output>
-          <input type="range" name="volume" min="0" max="1" step="0.05" data-unit="%" /></label>
-        <label>Webcam <select id="camera"></select></label>
+        <h3>Webcam</h3>
+        <button class="track"></button>
+        <label>Appareil <select id="camera"></select></label>
         <label>Angle de la webcam <output></output>
           <input type="range" name="fov" min="45" max="120" step="1" data-unit="°" /></label>
         <p id="distance" class="note"></p>
         <button id="recenter">Je suis au centre</button>
-        <button id="back" class="main">Retour</button>
+        <h3>Image</h3>
+        <label>Qualité
+          <select name="quality">
+            <option value="0">Automatique</option>
+            <option value="1">Haute</option>
+            <option value="0.7">Moyenne</option>
+            <option value="0.45">Légère</option>
+          </select></label>
+        <label>Rappel des touches
+          <select name="tips">
+            <option value="1">Affiché</option>
+            <option value="0">Masqué</option>
+          </select></label>
+        <h3>Son</h3>
+        <label>Volume <output></output>
+          <input type="range" name="volume" min="0" max="1" step="0.05" data-unit="%" /></label>
+        <label>Musique <output></output>
+          <input type="range" name="music" min="0" max="1" step="0.05" data-unit="%" /></label>
+        <label>Vent <output></output>
+          <input type="range" name="wind" min="0" max="1" step="0.05" data-unit="%" /></label>
+        <h3>Pilotage</h3>
+        <label>Vitesse de la vue <output></output>
+          <input type="range" name="turn" min="0.4" max="2" step="0.1" data-unit="×" /></label>
+        <label>Haut et bas de la vue
+          <select name="invert">
+            <option value="0">Normal</option>
+            <option value="1">Inversé</option>
+          </select></label>
+        <label>Vibrations de la manette
+          <select name="rumble">
+            <option value="1">Oui</option>
+            <option value="0">Non</option>
+          </select></label>
+        <button data-back class="main">Retour</button>
       </div>
     </section>
 

@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest"
 import { PLAYER_RADIUS, type Space } from "../world/space"
 import { SPACE as ABYSSES } from "./abysses/plan"
 import { SPACE as ARCHIPEL } from "./archipel/plan"
+import { SPACE as CAMPAGNE } from "./campagne/plan"
 import { BUILDINGS, SPACE as NEIGES } from "./neiges/plan"
 
 const spaces: [string, Space][] = [
   ["neiges", NEIGES],
   ["abysses", ABYSSES],
   ["archipel", ARCHIPEL],
+  ["campagne", CAMPAGNE],
 ]
 
 describe.each(spaces)("monde %s", (_, space) => {

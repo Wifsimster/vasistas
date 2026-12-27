@@ -101,24 +101,82 @@ select:hover {
   outline: 3px solid var(--cyan);
   outline-offset: 3px;
 }
+.panel.wide {
+  width: 100vw;
+  justify-content: safe center;
+  background: linear-gradient(0deg, rgb(22 10 38 / 0.95), rgb(22 10 38 / 0.72));
+}
 #worlds {
-  gap: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1rem;
+  max-width: 88rem;
 }
 #worlds button {
-  border-radius: 0;
-  border-width: 0 0 0 4px;
-  border-color: #7a4a96;
-  background: none;
-  padding: 0.4rem 0.9rem;
-  color: #cdb8e8;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0 0 0.9rem;
+  overflow: hidden;
+  background: rgb(52 28 78 / 0.95);
+}
+#worlds :is(strong, span, em) {
+  padding-inline: 0.9rem;
+}
+#worlds img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  margin-bottom: 0.35rem;
+  background: var(--ink);
+}
+#worlds strong {
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+#worlds span {
+  font-size: 0.88rem;
+  color: #d9c8ee;
+}
+#worlds em {
+  margin-top: auto;
+  padding-top: 0.3rem;
+  font-size: 0.88rem;
+  font-style: normal;
+  color: var(--amber);
 }
 #worlds button[aria-pressed="true"] {
   border-color: var(--amber);
-  color: var(--cream);
-  background: rgb(74 42 104 / 0.75);
 }
 #worlds.loading {
   opacity: 0.5;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+}
+ol {
+  padding-left: 1.3rem;
+  max-width: 23rem;
+  font-size: 0.88rem;
+}
+ol::marker,
+li::marker {
+  color: var(--amber);
+}
+li + li {
+  margin-top: 0.25rem;
+}
+h3 {
+  margin-top: 0.7rem;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--amber);
+}
+#score {
+  font-size: 1.1rem;
 }
 button:disabled {
   opacity: 0.6;
@@ -132,6 +190,7 @@ label {
 label :is(input, select) {
   grid-column: 1 / -1;
   width: 100%;
+  scroll-margin-block: 4rem;
 }
 input[type="range"] {
   accent-color: var(--cyan);
@@ -177,6 +236,15 @@ dd {
 }
 #count .star {
   color: var(--amber);
+}
+#clock {
+  top: 2.2vh;
+  right: 2vw;
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+}
+#clock.urgent {
+  color: var(--pink);
 }
 #message {
   left: 50%;

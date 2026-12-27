@@ -45,7 +45,7 @@ function create(): World {
 export const ABYSSES: WorldInfo = {
   id: "abysses",
   name: "Les Abysses de corail",
-  goal: "Le phare englouti s'est éteint. Rapporte ses douze perles, cachées dans le récif.",
+  goal: "Le phare englouti s'est éteint. Rapporte ses perles, cachées dans le récif.",
   words: {
     found: "Une perle de plus : un anneau du phare s'allume.",
     last: "Plus qu'une perle !",

@@ -16,6 +16,9 @@ export class Player {
   /** Largeur de ville visible dans la vitre, en mètres. */
   zoom = 24
   boost = 0
+  /** Vitesse de rotation de la vue, et sens du haut et du bas (1 ou -1). */
+  turn = 1
+  tilt = 1
   private wantedZoom = 24
   private distance = 9
   private anchor = new Vector3()
@@ -52,8 +55,9 @@ export class Player {
 
   steer(input: Input, dt: number) {
     const [mx, my] = input.move
-    this.yaw -= input.look[0] * 1.9 * dt
-    this.pitch = Math.min(Math.max(this.pitch - input.look[1] * 1.1 * dt, -0.75), 0.4)
+    this.yaw -= input.look[0] * 1.9 * this.turn * dt
+    const lift = input.look[1] * 1.1 * this.turn * this.tilt
+    this.pitch = Math.min(Math.max(this.pitch - lift * dt, -0.75), 0.4)
     this.boost += ((input.down("a") ? 1 : 0) - this.boost) * Math.min(dt * 6, 1)
     const speed = SPEED * (1 + this.boost * (BOOST - 1))
     const sin = Math.sin(this.yaw)
@@ -88,9 +92,9 @@ export class Player {
         ? target
         : this.distance + (target - this.distance) * Math.min(dt * 2.5, 1)
     this.glass.position.copy(base).addScaledVector(back, this.distance)
-    // La vitre ne s'enfonce pas dans le sol.
+    // La vitre est posée au sol : plus bas, on verrait dessous.
     const { x, z } = this.glass.position
-    this.glass.position.y = Math.max(this.glass.position.y, this.space.ground(x, z) + height * 0.16)
+    this.glass.position.y = Math.max(this.glass.position.y, this.space.ground(x, z) + height * 0.5)
     this.glass.updateMatrixWorld()
   }
 }

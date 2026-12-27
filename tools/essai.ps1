@@ -1,4 +1,4 @@
-# Installe le jeu, ouvre ses trois mondes et la webcam, puis le désinstalle, comme quelqu'un le ferait.
+# Installe le jeu, ouvre ses mondes et la webcam, puis le désinstalle, comme quelqu'un le ferait.
 #   pwsh tools/essai.ps1 -Msi release/Vasistas.msi
 param([Parameter(Mandatory)][string]$Msi, [string]$Folder = 'essai')
 $ErrorActionPreference = 'Stop'

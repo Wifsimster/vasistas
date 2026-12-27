@@ -11,6 +11,7 @@ export class Sound {
   private master?: GainNode
   private echo?: DelayNode
   private wind?: GainNode
+  private levels = { volume: 0.6, music: 1, wind: 1 }
   private beat = 0
   private nextBeat = 0
   private music: Music = { root: 392, beat: 0.29, scale: [0, 2, 4, 7, 9] }
@@ -25,14 +26,14 @@ export class Sound {
   }
 
   /** Après un geste du joueur seulement : le navigateur l'exige. */
-  start(volume: number) {
+  start() {
     if (this.context) {
       this.context.resume()
       return
     }
     const c = new AudioContext()
     this.context = c
-    this.master = new GainNode(c, { gain: volume })
+    this.master = new GainNode(c, { gain: this.levels.volume })
     this.master.connect(new DynamicsCompressorNode(c)).connect(c.destination)
     this.echo = new DelayNode(c, { delayTime: 0.42 })
     const feedback = new GainNode(c, { gain: 0.38 })
@@ -57,25 +58,31 @@ export class Sound {
     this.nextBeat = c.currentTime + 0.4
   }
 
-  volume(value: number) {
+  mix(levels: { volume: number; music: number; wind: number }) {
+    this.levels = levels
     if (this.master && this.context)
-      this.master.gain.setTargetAtTime(value, this.context.currentTime, 0.05)
+      this.master.gain.setTargetAtTime(levels.volume, this.context.currentTime, 0.05)
   }
 
   update(speed: number, found: number) {
     const c = this.context
     if (!c || !this.wind) return
-    this.wind.gain.setTargetAtTime(0.12 + Math.min(speed / 20, 1) * 0.5, c.currentTime, 0.2)
+    const { music, wind } = this.levels
+    this.wind.gain.setTargetAtTime(
+      (0.12 + Math.min(speed / 20, 1) * 0.5) * wind,
+      c.currentTime,
+      0.2,
+    )
     // Onglet resté en veille : on reprend au présent au lieu de rejouer le retard.
     if (this.nextBeat < c.currentTime - 0.5) this.nextBeat = c.currentTime
     while (this.nextBeat < c.currentTime + 0.12) {
       const step = this.beat % MELODY.length
-      if (MELODY[step] >= 0) this.bell(this.note(MELODY[step]), this.nextBeat, 0.09, 1.6)
+      if (MELODY[step] >= 0) this.bell(this.note(MELODY[step]), this.nextBeat, 0.09 * music, 1.6)
       // La musique s'étoffe avec les étoiles ramenées.
       if (found >= 3 && step % 8 === 0)
-        this.bell(this.note([-5, -3, -4, -5][step / 8]), this.nextBeat, 0.1, 2.6)
+        this.bell(this.note([-5, -3, -4, -5][step / 8]), this.nextBeat, 0.1 * music, 2.6)
       if (found >= 7 && step % 4 === 2)
-        this.bell(this.note(MELODY[(step + 8) % 32] + 5), this.nextBeat, 0.035, 1)
+        this.bell(this.note(MELODY[(step + 8) % 32] + 5), this.nextBeat, 0.035 * music, 1)
       this.beat++
       this.nextBeat += this.music.beat
     }
@@ -95,6 +102,13 @@ export class Sound {
     this.bell(this.note(9), c.currentTime + 0.12, 0.1, 1.2)
   }
 
+  /** Temps écoulé : trois notes qui descendent. */
+  lost() {
+    const c = this.context
+    if (!c) return
+    for (let i = 0; i < 3; i++) this.bell(this.note(2 - i), c.currentTime + i * 0.3, 0.14, 2)
+  }
+
   finale() {
     const c = this.context
     if (!c) return
@@ -103,7 +117,7 @@ export class Sound {
 
   private bell(frequency: number, at: number, gain: number, length: number) {
     const c = this.context
-    if (!c || !this.master || !this.echo) return
+    if (!c || !this.master || !this.echo || !gain) return
     const out = new GainNode(c, { gain: 0 })
     out.gain.setValueAtTime(0, at)
     out.gain.linearRampToValueAtTime(gain, at + 0.006)

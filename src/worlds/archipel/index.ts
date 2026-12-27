@@ -62,7 +62,7 @@ function create(): World {
 export const ARCHIPEL: WorldInfo = {
   id: "archipel",
   name: "L'Archipel des lanternes",
-  goal: "Le grand cerisier s'est endormi. Rends-lui ses douze flammes, éparpillées d'île en île.",
+  goal: "Le grand cerisier s'est endormi. Rends-lui ses flammes, éparpillées d'île en île.",
   words: {
     found: "Une flamme de plus : le cerisier fleurit.",
     last: "Plus qu'une flamme !",
