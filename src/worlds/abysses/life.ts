@@ -2,18 +2,18 @@ import {
   AdditiveBlending,
   type BufferGeometry,
   Color,
-  ConeGeometry,
   DoubleSide,
   Group,
-  InstancedMesh,
   Mesh,
-  MeshBasicMaterial,
-  Object3D,
+  type Object3D,
   PlaneGeometry,
   ShaderMaterial,
 } from "three"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
+import { crab, reefFish, seahorse, turtle } from "../../world/actors"
 import { fin, hologram, hull } from "../../world/creatures"
+import { Crowd } from "../../world/motion"
+import { painted } from "../../world/paint"
 import { AMBER, CYAN, PINK } from "../../world/palette"
 import { seeded } from "../../world/random"
 import { lathe } from "../../world/shapes"
@@ -168,9 +168,9 @@ export class SeaLife {
       size: 1.2,
     },
   ]
-  private fish: InstancedMesh
+  private crowds: Crowd[] = []
+  private party = 0
   private swimmers: Fish[] = []
-  private dummy = new Object3D()
 
   constructor() {
     const random = seeded(55)
@@ -205,23 +205,7 @@ export class SeaLife {
       this.object.add(m.mesh)
     }
 
-    const body = mergeGeometries([
-      new ConeGeometry(0.2, 0.62, 6)
-        .rotateX(-Math.PI / 2)
-        .scale(0.55, 1.15, 1)
-        .translate(0, 0, -0.42),
-      new ConeGeometry(0.2, 0.75, 6)
-        .rotateX(Math.PI / 2)
-        .scale(0.55, 1.15, 1)
-        .translate(0, 0, 0.26),
-      new ConeGeometry(0.22, 0.34, 4)
-        .rotateX(-Math.PI / 2)
-        .scale(0.25, 1.2, 1)
-        .translate(0, 0, 0.7),
-    ])
     const count = 420
-    this.fish = new InstancedMesh(body, new MeshBasicMaterial(), count)
-    this.fish.frustumCulled = false
     const schools = [AMBER, "#ff6a7a", CYAN, "#c9b0ff", "#ffe08a", "#ff9a4a"]
     for (let i = 0; i < count; i++) {
       const school = i % schools.length
@@ -232,12 +216,81 @@ export class SeaLife {
         y: random.range(-1.4, 1.4),
         k: random.range(0.7, 1.5),
       })
-      this.fish.setColorAt(i, new Color(schools[school]))
     }
-    this.object.add(this.fish)
+    // Trois espèces : effilée, ronde, et haute comme un voile ; deux bancs chacune
+    const swim = { size: 0.42, waves: 5, speed: 11, from: -0.25 }
+    const scales = painted({ both: true, grain: 0.3, swim, emissive: "#5a4a70" })
+    const kinds = [
+      reefFish(0.15, "#ffffff", 0.95),
+      reefFish(0.27, "#3a2a68"),
+      reefFish(0.38, "#ffe08a", 0.7),
+    ]
+    for (const [k, shape] of kinds.entries()) {
+      const mine = this.swimmers.filter((s) => s.school % 3 === k)
+      this.crowds.push(
+        new Crowd(shape, scales, mine.length, (i, time, o) => this.school(mine[i], time, o), {
+          tones: [schools[k], schools[k + 3]],
+          heading: true,
+          front: -1,
+        }),
+      )
+    }
+    const alive = painted({ both: true, grain: 0.5, joints: true })
+    this.crowds.push(
+      new Crowd(
+        turtle(),
+        alive,
+        5,
+        (i, time, o) => {
+          const a = (time * 0.055 + i * 1.3) * (i % 2 ? -1 : 1)
+          const r = 19 + i * 8
+          o.position.set(
+            Math.sin(a) * r,
+            12 + i * 2.6 + Math.sin(time * 0.3 + i) * 2,
+            Math.cos(a) * r,
+          )
+          o.scale.setScalar(1.25 + (i % 3) * 0.35)
+        },
+        { heading: true },
+      ),
+      new Crowd(crab(), alive, 26, (i, time, o) => {
+        // En crabe : il longe un petit segment, face à l'allée
+        const a = i * 2.4
+        const r = 11 + ((i * 7) % 46)
+        const walk = Math.sin(time * 0.35 + i) * 3 + Math.sin(time * 0.9 + i * 2) * 0.8
+        const x = Math.cos(a) * r - Math.sin(a) * walk
+        const z = Math.sin(a) * r + Math.cos(a) * walk
+        o.position.set(x, seabed(x, z), z)
+        o.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a))
+        o.scale.setScalar(0.9 + (i % 4) * 0.22)
+      }),
+      new Crowd(
+        seahorse(),
+        alive,
+        16,
+        (i, time, o) => {
+          // Par couples, dans les algues et le long de l'allée
+          const pair = Math.floor(i / 2)
+          const x = pair % 2 ? 30 + pair * 1.8 : (pair % 4 ? 1 : -1) * 9.5
+          const z = pair % 2 ? 26 + pair * 2 : 14 + pair * 5.5
+          const turn = time * 0.35 + (i % 2) * Math.PI
+          o.position.set(
+            x + Math.cos(turn) * 0.9,
+            seabed(x, z) + 3.2 + Math.sin(time * 1.1 + i * 1.6) * 0.7,
+            z + Math.sin(turn) * 0.9,
+          )
+          o.rotation.y = -turn
+          o.scale.setScalar(0.9 + (i % 3) * 0.2)
+        },
+        { tones: ["#ffb04a", "#ff7ab0", "#8ad8ff", "#c8a0ff"] },
+      ),
+    )
+    for (const c of this.crowds) this.object.add(c.object)
   }
 
   update(time: number, party: number) {
+    this.party = party
+    for (const c of this.crowds) c.update(time)
     for (const { mesh, phase, x, y, z } of this.jellies) {
       mesh.position.set(
         x + Math.sin(time * 0.13 + phase) * 3,
@@ -262,27 +315,20 @@ export class SeaLife {
       m.mesh.rotation.set(0, a + (m.speed > 0 ? Math.PI : 0), 0)
       m.mesh.material.uniforms.time.value = time
     }
-    // Bancs de poissons : six rondes, chacune son rayon, sa hauteur et son allure.
-    const o = this.dummy
-    this.swimmers.forEach((f, i) => {
-      const way = f.school % 2 ? 1 : -1
-      const ring = [15, 24, 33, 11, 46, 58][f.school] * (1 - party * 0.3)
-      const a =
-        time * (0.16 - f.school * 0.015) * way +
-        f.school * 1.3 +
-        f.a +
-        Math.sin(time * 0.7 + i) * 0.01
-      const r = ring + f.r + Math.sin(a * 3) * 2.4
-      const x = Math.sin(a) * r
-      const z = Math.cos(a) * r
-      const y = [6, 10, 5, 17, 9, 7][f.school] + f.y + Math.sin(a * 2 + f.school) * 2
-      o.position.set(x, Math.max(y, seabed(x, z) + 1), z)
-      o.rotation.y =
-        a + (way > 0 ? -Math.PI / 2 : Math.PI / 2) + Math.sin(time * 9 * f.k + i) * 0.16
-      o.scale.setScalar(f.k)
-      o.updateMatrix()
-      this.fish.setMatrixAt(i, o.matrix)
-    })
-    this.fish.instanceMatrix.needsUpdate = true
+  }
+
+  /** Bancs : six rondes, chacune son rayon, sa hauteur et son allure. */
+  private school(fish: Fish, time: number, o: Object3D) {
+    const { school, k } = fish
+    const way = school % 2 ? 1 : -1
+    const ring = [15, 24, 33, 11, 46, 58][school] * (1 - this.party * 0.3)
+    const a = time * (0.16 - school * 0.015) * way + school * 1.3 + fish.a
+    // Chacun s'écarte et revient, le banc respire.
+    const r = ring + fish.r * (1 + Math.sin(time * 0.6 + school) * 0.35) + Math.sin(a * 3) * 2.4
+    const x = Math.sin(a) * r
+    const z = Math.cos(a) * r
+    const y = [6, 10, 5, 17, 9, 7][school] + fish.y + Math.sin(a * 2 + school) * 2
+    o.position.set(x, Math.max(y, seabed(x, z) + 1), z)
+    o.scale.setScalar(k * 1.15)
   }
 }

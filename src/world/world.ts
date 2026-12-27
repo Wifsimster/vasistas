@@ -21,7 +21,23 @@ export type Moment = {
   pixels: number
 }
 
+/** Allure du héros : direction dans son repère, de -1 à 1 en marche et jusqu'à 2 en accéléré. */
+export type Stride = {
+  time: number
+  dt: number
+  position: Vector3
+  yaw: number
+  side: number
+  forward: number
+  lift: number
+  boost: number
+}
+
+/** Le personnage que l'on pilote. Il se place lui-même. */
+export type Hero = { object: Object3D; update(stride: Stride): void }
+
 export type World = {
+  hero: Hero
   space: Space
   object: Object3D
   fog: { color: string; density: number }
@@ -40,6 +56,8 @@ export type WorldInfo = {
   id: string
   name: string
   goal: string
+  /** Qui l'on est dans ce monde. */
+  role: string
   words: { found: string; last: string; done: string }
   music: Music
   create(): World

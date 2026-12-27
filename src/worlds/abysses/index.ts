@@ -1,4 +1,5 @@
 import { DirectionalLight, Group, HemisphereLight, SphereGeometry } from "three"
+import { Fish } from "../../world/heroes"
 import { Particles } from "../../world/particles"
 import { halo } from "../../world/sprites"
 import type { World, WorldInfo } from "../../world/world"
@@ -29,6 +30,7 @@ function create(): World {
   object.add(scenery.object, lighthouse.object, life.object, bubbles.object)
   object.add(new HemisphereLight("#7fd8ff", "#7a3ac0", 2.1), sun, rose)
   return {
+    hero: new Fish(halo()),
     space: SPACE,
     object,
     fog,
@@ -46,6 +48,7 @@ export const ABYSSES: WorldInfo = {
   id: "abysses",
   name: "Les Abysses de corail",
   goal: "Le phare englouti s'est éteint. Rapporte ses perles, cachées dans le récif.",
+  role: "un poisson voile",
   words: {
     found: "Une perle de plus : un anneau du phare s'allume.",
     last: "Plus qu'une perle !",

@@ -1,8 +1,10 @@
 import { DirectionalLight, Group, HemisphereLight } from "three"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
+import { Bumblebee } from "../../world/heroes"
 import { Mirror } from "../../world/mirror"
 import { Particles } from "../../world/particles"
 import { lathe } from "../../world/shapes"
+import { halo } from "../../world/sprites"
 import type { World, WorldInfo } from "../../world/world"
 import { breeze } from "./blades"
 import { createBuildings } from "./buildings"
@@ -71,6 +73,7 @@ function create(): World {
   uniforms.matrix.value = mirror.matrix
   let lit = 0
   return {
+    hero: new Bumblebee(halo()),
     space: SPACE,
     object,
     fog: FOG,
@@ -97,6 +100,7 @@ export const CAMPAGNE: WorldInfo = {
   id: "campagne",
   name: "La Vallée du grand moulin",
   goal: "Le grand moulin s'est arrêté. Rapporte-lui ses épis d'or, semés au fil de l'eau et des blés.",
+  role: "un bourdon",
   words: {
     found: "Un épi de plus : le moulin reprend de l'élan.",
     last: "Plus qu'un épi !",

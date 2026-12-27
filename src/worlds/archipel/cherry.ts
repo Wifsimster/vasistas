@@ -1,6 +1,7 @@
 import {
   Color,
   Group,
+  InstancedBufferAttribute,
   InstancedMesh,
   Mesh,
   MeshBasicMaterial,
@@ -115,6 +116,14 @@ export class Cherry {
       this.leaves.length,
     )
     this.blossoms.frustumCulled = false
+    // Toute la ramure frémit, un peu plus vers le haut.
+    this.blossoms.geometry.setAttribute(
+      "sway",
+      new InstancedBufferAttribute(
+        new Float32Array(this.leaves.map((l) => 0.05 + Math.max(l.at.y - 8, 0) * 0.012)),
+        1,
+      ),
+    )
     this.object.add(this.blossoms)
 
     for (let k = 0; k < 110; k++) {

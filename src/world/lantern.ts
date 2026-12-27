@@ -11,9 +11,10 @@ import {
 } from "three"
 import { Batch } from "./build"
 import { AMBER, CREAM, CYAN, INK, SNOW } from "./palette"
+import type { Hero, Stride } from "./world"
 
-/** Le personnage : une lanterne de papier volante, avec un bonnet et deux ailes. */
-export class Lantern {
+/** Héros du carrefour : une lanterne de papier volante, avec un bonnet et deux ailes. */
+export class Lantern implements Hero {
   readonly object = new Group()
   private body = new Group()
   private wings: Mesh[] = []
@@ -73,7 +74,9 @@ export class Lantern {
     this.object.add(this.body, this.halo, light)
   }
 
-  update(time: number, side: number, forward: number, boost: number) {
+  update({ time, position, yaw, side, forward, boost }: Stride) {
+    this.object.position.copy(position)
+    this.object.rotation.y = yaw
     this.body.position.y = Math.sin(time * 2.2) * 0.09
     this.body.rotation.z += (-side * 0.4 - this.body.rotation.z) * 0.12
     this.body.rotation.x += (-forward * 0.38 - this.body.rotation.x) * 0.12

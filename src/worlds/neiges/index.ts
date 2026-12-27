@@ -1,5 +1,6 @@
 import { DirectionalLight, Group, HemisphereLight } from "three"
 import { Creatures } from "../../world/creatures"
+import { Lantern } from "../../world/lantern"
 import { Mirror } from "../../world/mirror"
 import { AMBER, HAZE } from "../../world/palette"
 import { Particles } from "../../world/particles"
@@ -40,6 +41,7 @@ function create(): World {
   uniforms.density.value = fog.density
 
   return {
+    hero: new Lantern(halo()),
     space: SPACE,
     object,
     fog,
@@ -61,6 +63,7 @@ export const NEIGES: WorldInfo = {
   id: "neiges",
   name: "Le Carrefour des neiges",
   goal: "Les étoiles du grand sapin sont tombées. Retrouve-les dans la ville pour le rallumer.",
+  role: "une lanterne de papier",
   words: {
     found: "Une étoile de plus : le sapin se rallume.",
     last: "Plus qu'une étoile !",

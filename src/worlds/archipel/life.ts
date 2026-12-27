@@ -8,22 +8,22 @@ import {
   InstancedMesh,
   Mesh,
   MeshBasicMaterial,
-  MeshLambertMaterial,
   Object3D,
   Vector3,
 } from "three"
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
+import { bird, person, reefFish } from "../../world/actors"
 import { Batch } from "../../world/build"
 import { fin, hull } from "../../world/creatures"
+import { Crowd } from "../../world/motion"
 import { painted } from "../../world/paint"
 import { AMBER, CREAM, CYAN, INK, PINK } from "../../world/palette"
 import { seeded } from "../../world/random"
 import { branch, lathe } from "../../world/shapes"
-import { CLOUDS } from "./plan"
+import { CLOUDS, ISLANDS } from "./plan"
 
 /** Navire volant : ballon en forme de carpe, nacelle de bois. */
 function airship(body: readonly [string, string], accent: string) {
-  const solid = new Batch()
+  const solid = new Batch({ joints: true })
   const glow = new Batch()
   const koi = hull(
     (t) => {
@@ -53,11 +53,14 @@ function airship(body: readonly [string, string], accent: string) {
   for (const s of [-1, 1]) {
     glow.ball(0.5, CREAM, [-6.3, 0.7, s * 1.75], 1.4)
     solid.ball(0.27, INK, [-6.65, 0.75, s * 2.05])
+    // Queue qui balaie, nageoires qui rament
+    solid.joint([7, 0, 0], [1, 0.42, 0, 1.5])
     solid.shaded(
       fin((t) => [7 + t * 5, s * t * 3.4, 0, 7 + t * 3, s * t * 0.7, 0]),
       body[0],
       accent,
     )
+    solid.joint([-1.5, -1, s * 2.3], [0, 0.34, s > 0 ? 0 : Math.PI, 1.5])
     solid.shaded(
       fin((t) => [
         -3.6 + t * 2.6,
@@ -71,11 +74,16 @@ function airship(body: readonly [string, string], accent: string) {
       accent,
     )
   }
+  solid.joint([0, 2.8, 0], [0, 0.14, 1, 1.5])
   solid.shaded(
     fin((t) => [-3.5 + t * 7, 2.8 - t * 0.4, 0, -2.4 + t * 8, 2.9 + Math.sin(t * 3.1) * 2, 0]),
     accent,
     body[1],
   )
+  // Hélice de poupe
+  solid.joint([3.35, -5.2, 0], [0, 0, 0, 7])
+  for (const a of [0, 1.571]) solid.box([0.08, 2.1, 0.34], accent, [3.35, -5.2, 0], [a, 0, 0])
+  solid.joint()
   // Nacelle
   solid.shaded(
     lathe(
@@ -117,11 +125,23 @@ function airship(body: readonly [string, string], accent: string) {
     glow.ball(0.22, k % 2 ? "#ff6a3a" : AMBER, [-3.4 + k * 1.25, -4.55, 1.45], 2)
   const group = new Group()
   group.add(
-    new Mesh(solid.geometry(), painted({ both: true })),
+    new Mesh(solid.geometry(), painted({ both: true, joints: true })),
     new Mesh(glow.geometry(), new MeshBasicMaterial({ vertexColors: true })),
   )
   return group
 }
+
+/** Îles habitées, et mâts aux carpes de tissu (pied du mât). */
+const HOMES = [0, 1, 0, 2, 6, 0, 10]
+const MASTS = [
+  [1, 0.72, 0.5],
+  [2, -0.7, 0.45],
+  [10, 0.6, 0.6],
+  [0, 0.62, 0.62],
+].map(([i, u, v]) => {
+  const { x, y, z, r } = ISLANDS[i]
+  return [x + u * r, y, z + v * r] as const
+})
 
 export class SkyLife {
   readonly object = new Group()
@@ -153,7 +173,7 @@ export class SkyLife {
   ]
   private lanterns: InstancedMesh
   private drift: { x: number; z: number; y: number; k: number }[] = []
-  private birds: InstancedMesh
+  private crowds: Crowd[]
   private dummy = new Object3D()
 
   constructor() {
@@ -199,16 +219,72 @@ export class SkyLife {
         new Color(random.pick(["#ffffff", "#ffffff", "#ffd0e0", "#c0f0ff"])),
       )
     }
-    // Oiseaux : deux ailes pliées
-    const wing = (s: number) =>
-      new BoxGeometry(0.75, 0.03, 0.26).translate(s * 0.37, 0, 0).rotateZ(s * 0.42)
-    this.birds = new InstancedMesh(
-      mergeGeometries([wing(1), wing(-1)]),
-      new MeshLambertMaterial({ color: CREAM, emissive: "#8a5070" }),
-      54,
-    )
-    this.birds.frustumCulled = false
-    this.object.add(this.lanterns, this.birds)
+    const alive = painted({ both: true, grain: 0.5, joints: true })
+    this.crowds = [
+      // Grues en vol, par trois formations en V
+      new Crowd(
+        bird("#fff4ea", "#3a2a4a", 0.45),
+        alive,
+        39,
+        (i, time, o) => {
+          const flock = i % 3
+          const rank = Math.floor(i / 3)
+          const s = rank % 2 ? 1 : -1
+          const file = Math.ceil(rank / 2)
+          const a = time * (0.09 + flock * 0.02) + flock * 2.1 - file * 0.045
+          const r = 30 + flock * 17 + s * file * 1.5
+          o.position.set(
+            Math.sin(a) * r,
+            16 + flock * 6 + Math.sin(time * 1.1 + i) * 0.5,
+            Math.cos(a) * r,
+          )
+          o.scale.setScalar(1.25)
+        },
+        { heading: true },
+      ),
+      // Habitants : ils font le tour de leur île, une lampe à la main
+      new Crowd(
+        person("lantern", 4.6),
+        alive,
+        34,
+        (i, time, o) => {
+          const home = ISLANDS[HOMES[i % HOMES.length]]
+          const way = i % 2 ? 1 : -1
+          const a = time * (0.55 / home.r) * way + i * 2.1
+          const r = home.r * (home.kind === "cherry" ? 0.72 : 0.9)
+          o.position.set(home.x + Math.sin(a) * r, home.y + 0.1, home.z + Math.cos(a) * r)
+          o.scale.setScalar(0.85)
+        },
+        { heading: true, tones: [PINK, CYAN, AMBER, "#c9a6ff", CREAM, "#8affc9"] },
+      ),
+      // Carpes de tissu, trois par mât, qui claquent au vent
+      new Crowd(
+        reefFish(0.3, CREAM, 1.7),
+        painted({
+          both: true,
+          grain: 0.4,
+          swim: { size: 0.3, waves: 2.6, speed: 6, from: -0.8 },
+          emissive: "#4a2038",
+        }),
+        MASTS.length * 3,
+        (i, time, o) => {
+          const [x, y, z] = MASTS[Math.floor(i / 3)]
+          o.position.set(x + 0.95, y + 6 - (i % 3) * 1.15, z)
+          o.rotation.set(0, Math.PI / 2 + Math.sin(time * 0.7 + i * 0.4) * 0.3, 0)
+          o.position.x = x + Math.sin(o.rotation.y) * 0.95
+          o.position.z = z + Math.cos(o.rotation.y) * 0.95
+          o.scale.setScalar(1.15 - (i % 3) * 0.16)
+        },
+        { tones: ["#e0324e", "#2a8ad0", "#ff9a3a"] },
+      ),
+    ]
+    const poles = new Batch()
+    for (const [x, y, z] of MASTS) {
+      poles.tube(0.05, 0.08, 6.6, INK, [x, y + 3.3, z], undefined, 1, 6)
+      poles.ball(0.16, AMBER, [x, y + 6.7, z])
+    }
+    this.object.add(new Mesh(poles.geometry(), painted()), ...this.crowds.map((c) => c.object))
+    this.object.add(this.lanterns)
     for (const [k, color] of [PINK, CYAN, AMBER].entries()) this.object.add(this.kite(color, k))
   }
 
@@ -279,20 +355,6 @@ export class SkyLife {
       this.lanterns.setMatrixAt(i, o.matrix)
     })
     this.lanterns.instanceMatrix.needsUpdate = true
-    for (let i = 0; i < this.birds.count; i++) {
-      // Trois vols en V
-      const flock = i % 3
-      const rank = Math.floor(i / 3)
-      const s = rank % 2 ? 1 : -1
-      const a = time * (0.09 + flock * 0.02) + flock * 2.1 - Math.ceil(rank / 2) * 0.03
-      const r = 30 + flock * 17 + s * Math.ceil(rank / 2) * 0.9
-      o.position.set(Math.sin(a) * r, 16 + flock * 6 + Math.sin(time + i) * 0.4, Math.cos(a) * r)
-      o.rotation.set(0, a + Math.PI / 2, 0)
-      const flap = 1 + Math.sin(time * 8 + i * 1.3) * 0.8
-      o.scale.set(1, flap, 1)
-      o.updateMatrix()
-      this.birds.setMatrixAt(i, o.matrix)
-    }
-    this.birds.instanceMatrix.needsUpdate = true
+    for (const c of this.crowds) c.update(time)
   }
 }

@@ -18,6 +18,7 @@ import {
 } from "three"
 import { Batch } from "../../world/build"
 import { NOISE } from "../../world/glsl"
+import { glowing } from "../../world/motion"
 import { painted } from "../../world/paint"
 import { AMBER, CYAN, INK, PINK } from "../../world/palette"
 import { seeded } from "../../world/random"
@@ -90,6 +91,14 @@ function corals(solid: Batch, glow: Batch) {
   const random = seeded(17)
   const up = new Vector3(0, 1, 0)
 
+  /** Le courant balance ce qui suit, depuis sa base ; `stop` rend le décor rigide. */
+  const flow = (from: number, softness: number) => {
+    solid.bend = glow.bend = (y) => Math.max(y - from, 0) * softness
+  }
+  const stop = () => {
+    solid.bend = glow.bend = undefined
+  }
+
   /** Corail branchu aux bouts lumineux. */
   const bush = (
     x: number,
@@ -108,13 +117,16 @@ function corals(solid: Batch, glow: Batch) {
       spread: 0.85,
       lift: 0.5,
     })
+    flow(y, 0.05)
     for (const l of limbs) solid.shaded(branch(l.points, l.from, l.to, 6, 5), tone[0], tone[1])
     for (const t of tips) glow.ball(size * 0.075, tone[1], t.toArray(), 1.4)
+    stop()
   }
   /** Éventail de mer. */
   const fan = (x: number, z: number, size: number, tone: readonly [string, string]) => {
     const y = seabed(x, z)
     const turn = random.range(0, 3)
+    flow(y, 0.11)
     for (let i = -5; i <= 5; i++) {
       const a = i * 0.21
       const tip = new Vector3(
@@ -136,6 +148,7 @@ function corals(solid: Batch, glow: Batch) {
         .translate(x, y, z)
       solid.shaded(arc, tone[0], tone[1])
     }
+    stop()
   }
   /** Éponges en tuyaux. */
   const pipes = (x: number, z: number, size: number, tone: readonly [string, string]) => {
@@ -180,6 +193,7 @@ function corals(solid: Batch, glow: Batch) {
       tone[0],
       tone[0],
     )
+    flow(y + size * 0.5, 0.34)
     for (let i = 0; i < 18; i++) {
       const a = i * 2.4
       const r = size * 0.45 * Math.sqrt(i / 18)
@@ -200,6 +214,7 @@ function corals(solid: Batch, glow: Batch) {
       solid.shaded(branch([root, mid, tip], size * 0.055, size * 0.03, 5, 5), tone[0], tone[1])
       glow.ball(size * 0.06, tone[1], tip.toArray(), 1.6)
     }
+    stop()
   }
 
   // Grands coraux
@@ -737,8 +752,8 @@ function smoke() {
 
 export function createScenery(fog: { color: string; density: number }) {
   const object = new Group()
-  const solid = new Batch()
-  const glow = new Batch()
+  const solid = new Batch({ sway: true })
+  const glow = new Batch({ sway: true })
   corals(solid, glow)
   wreck(solid, glow)
   ruins(solid, glow)
@@ -747,10 +762,7 @@ export function createScenery(fog: { color: string; density: number }) {
   const algae = kelp()
   const sea = water()
   const matte = painted({ both: true })
-  object.add(
-    new Mesh(solid.geometry(), matte),
-    new Mesh(glow.geometry(), new MeshBasicMaterial({ vertexColors: true })),
-  )
+  object.add(new Mesh(solid.geometry(), matte), new Mesh(glow.geometry(), glowing()))
   const plumes = smoke()
   object.add(floor, algae.mesh, sea.group, plumes.mesh)
   return {

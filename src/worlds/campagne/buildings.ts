@@ -6,7 +6,6 @@ import {
   ExtrudeGeometry,
   Group,
   Mesh,
-  MeshBasicMaterial,
   Path,
   Shape,
   SphereGeometry,
@@ -14,6 +13,7 @@ import {
   Vector3,
 } from "three"
 import { Batch, type Vec } from "../../world/build"
+import { glowing } from "../../world/motion"
 import { painted } from "../../world/paint"
 import { AMBER, CREAM, CYAN, INK, PINK } from "../../world/palette"
 import { type Random, seeded } from "../../world/random"
@@ -48,6 +48,8 @@ function lampion({ solid, glow }: Pen, [x, y, z]: Vec, color: string, size = 1) 
 /** Guirlande de lampions entre deux points. */
 function garland(pen: Pen, from: Vec, to: Vec, sag: number, count: number, colors: string[]) {
   pen.solid.cable(from, to, sag, INK, 0.03)
+  // Les lampions dansent sous leur fil.
+  pen.solid.bend = pen.glow.bend = () => 0.07
   for (let i = 1; i < count; i++) {
     const t = i / count
     const at = (k: number) => from[k] + (to[k] - from[k]) * t
@@ -58,6 +60,7 @@ function garland(pen: Pen, from: Vec, to: Vec, sag: number, count: number, color
       0.75,
     )
   }
+  pen.solid.bend = pen.glow.bend = undefined
 }
 
 function windowAt({ solid, glow }: Pen, place: (g: BufferGeometry) => BufferGeometry, w = 0.9) {
@@ -295,6 +298,7 @@ function tree(pen: Pen, t: (typeof TREES)[number], seed: number) {
   const { solid, random } = pen
   const y = height(t.x, t.z)
   const s = t.size
+  solid.bend = (v) => Math.max(v - y - 1, 0) ** 1.3 * (t.kind === "poplar" ? 0.016 : 0.013)
   if (t.kind === "poplar") {
     solid.tube(0.16, 0.3, 3, WOOD, [t.x, y + 1, t.z], undefined, 1, 7)
     // Un fuseau, puis des plumets de feuilles dressés contre lui
@@ -350,6 +354,7 @@ function tree(pen: Pen, t: (typeof TREES)[number], seed: number) {
     const x = t.x + Math.cos(a) * d
     const z = t.z + Math.sin(a) * d
     const start = top - 0.2 - d * 0.32
+    solid.bend = (v) => 0.09 + Math.max(start - v, 0) * 0.1
     const long = Math.min(random.range(3, 6) * s, start - Math.max(height(x, z), 0.1) - 0.4)
     solid.shaded(
       branch(
@@ -516,6 +521,7 @@ function farm(pen: Pen) {
     if (Math.abs(x - h.x) < 1.2) continue
     const y = height(x, z)
     const up = random.range(1.7, 2.5)
+    solid.bend = glow.bend = (v) => Math.max(v - y, 0) * 0.055
     solid.tube(0.05, 0.06, up, "#3f8a50", [x, y + up / 2, z], undefined, 1, 5)
     glow.add(
       new CylinderGeometry(0.5, 0.42, 0.06, 9).rotateX(1.3),
@@ -530,6 +536,29 @@ function farm(pen: Pen) {
     ])
     solid.add(new SphereGeometry(0.3, 6, 4).scale(1, 0.25, 0.5), "#4a9a54", [x + 0.2, y + 1, z])
   }
+  // Linge qui sèche entre deux piquets
+  solid.bend = glow.bend = undefined
+  const line = { x: h.x - 13.5, z: h.z + 7 }
+  const foot = height(line.x, line.z)
+  for (const s of [-1, 1])
+    solid.box([0.14, 2.9, 0.14], WOOD, [line.x + s * 3.4, foot + 1.4, line.z])
+  solid.cable(
+    [line.x - 3.4, foot + 2.75, line.z],
+    [line.x + 3.4, foot + 2.75, line.z],
+    0.12,
+    INK,
+    0.03,
+  )
+  for (const [k, tone] of ["#ff7ab0", CREAM, CYAN, "#ffc04a", "#c9a6ff"].entries()) {
+    const top = foot + 2.66
+    solid.bend = (v) => Math.max(top - v, 0) * 0.17
+    solid.add(new BoxGeometry(0.98, 1.5 - (k % 2) * 0.4, 0.04, 3, 6, 1), tone, [
+      line.x - 2.5 + k * 1.25,
+      top - (1.5 - (k % 2) * 0.4) / 2,
+      line.z,
+    ])
+  }
+  solid.bend = undefined
   // Charrette de foin
   const cx = FARM.x - 3
   const cz = FARM.z + 9
@@ -554,6 +583,7 @@ function farm(pen: Pen) {
 function scarecrow({ solid, glow }: Pen) {
   const { x, z } = SCARECROW
   const y = height(x, z)
+  solid.bend = glow.bend = (v) => Math.max(v - y - 0.5, 0) * 0.045
   solid.box([0.16, 3.6, 0.16], WOOD, [x, y + 1.6, z])
   solid.box([3.2, 0.14, 0.14], WOOD, [x, y + 2.6, z], [0, 0, 0.05])
   solid.shaded(
@@ -570,6 +600,7 @@ function scarecrow({ solid, glow }: Pen) {
   solid.tube(0.85, 0.95, 0.09, "#d8903a", [x, y + 3.65, z], [0.1, 0, 0.08], 1, 14)
   solid.tube(0.12, 0.45, 0.95, "#d8903a", [x + 0.06, y + 4.1, z], [0.1, 0, -0.15], 1, 12)
   solid.tube(0.46, 0.48, 0.16, "#c0304a", [x, y + 3.78, z], [0.1, 0, 0.05], 1, 12)
+  solid.bend = glow.bend = undefined
 }
 
 /** Bottes rondes, clôtures et poteaux lumineux le long du chemin. */
@@ -729,7 +760,11 @@ function waterside({ solid, glow, random }: Pen) {
 
 export function createBuildings() {
   const object = new Group()
-  const pen: Pen = { solid: new Batch(), glow: new Batch(), random: seeded(19) }
+  const pen: Pen = {
+    solid: new Batch({ sway: true }),
+    glow: new Batch({ sway: true }),
+    random: seeded(19),
+  }
   const mills = [
     { x: MILL.x, z: MILL.z, y: height(MILL.x, MILL.z), size: 1, rich: true },
     ...[
@@ -765,9 +800,10 @@ export function createBuildings() {
   village(pen)
   waterside(pen)
   for (const [i, t] of TREES.entries()) tree(pen, t, i * 11)
+  pen.solid.bend = undefined
 
   const matte = painted({ both: true, grain: 1.2 })
-  const bright = new MeshBasicMaterial({ vertexColors: true })
+  const bright = glowing()
   object.add(new Mesh(pen.solid.geometry(), matte), new Mesh(pen.glow.geometry(), bright))
 
   const shape = sails()

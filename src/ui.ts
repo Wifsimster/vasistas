@@ -145,7 +145,7 @@ window.addEventListener("keydown", (e) => {
 export function showWorlds(worlds: WorldInfo[], current: string, choose: (id: string) => void) {
   const list = $("#worlds")
   if (!list.childElementCount)
-    for (const { id, name, goal } of worlds) {
+    for (const { id, name, goal, role } of worlds) {
       const card = document.createElement("button")
       card.dataset.world = id
       const picture = new Image()
@@ -156,7 +156,13 @@ export function showWorlds(worlds: WorldInfo[], current: string, choose: (id: st
         element.textContent = text
         return element
       }
-      card.append(picture, part("strong", name), part("span", goal), part("em"))
+      card.append(
+        picture,
+        part("strong", name),
+        part("span", goal),
+        part("small", `Tu es ${role}.`),
+        part("em"),
+      )
       card.addEventListener("click", () => {
         list.classList.add("loading")
         // Laisse le temps d'afficher l'attente : construire un monde occupe le PC une seconde.
